@@ -49,7 +49,7 @@
                     </ul>
                     <div class="d-flex align-items-center">
                       <?php if(!isset($_SESSION['userdata']['id'])): ?>
-                        <button class="btn btn-outline-dark ml-2" id="login-btn" type="button">Login</button>
+                        <button class="btn btn-outline-light btn-sm ml-2" id="login-btn" type="button">Login</button>
                         <?php else: ?>
                         <a class="text-dark mr-2 nav-link text-white" href="./?p=cart">
                             <i class="bi-cart-fill me-1"></i>
@@ -67,8 +67,8 @@
                             </span>
                         </a>
                         
-                            <a href="./?p=my_account" class="text-dark  nav-link text-white"><b> Hi, <?php echo $_settings->userdata('firstname')?>!</b></a>
-                            <a href="logout.php" class="text-dark  nav-link text-white"><i class="fa fa-sign-out-alt"></i></a>
+                            <a href="./?p=my_account" class="text-dark nav-link text-white"><b> Hi, <?php echo htmlspecialchars((string)$_settings->userdata('firstname')) ?>!</b></a>
+                            <a href="<?php echo base_url ?>logout.php" class="btn btn-outline-light btn-sm ml-2" title="Logout"><i class="fa fa-sign-out-alt"></i> Logout</a>
                         <?php endif; ?>
                     </div>
                 </div>

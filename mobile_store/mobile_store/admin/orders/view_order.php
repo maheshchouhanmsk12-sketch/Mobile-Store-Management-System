@@ -9,7 +9,7 @@ endif;?>
 <?php 
 if(!isset($_GET['id'])){
     $_settings->set_flashdata('error','No order ID Provided.');
-    redirect('admin/?page=orders');
+    redirect('admin/index.php?page=orders');
 }
 $order = $conn->query("SELECT o.*,concat(c.firstname,' ',c.lastname) as client FROM `orders` o inner join clients c on c.id = o.client_id where o.id = '{$_GET['id']}' ");
 if($order->num_rows > 0){
@@ -18,7 +18,7 @@ if($order->num_rows > 0){
     }
 }else{
     $_settings->set_flashdata('error','Order ID provided is Unknown');
-    redirect('admin/?page=orders');
+    redirect('admin/index.php?page=orders');
 }
 ?>
 <div class="card card-outline card-primary">

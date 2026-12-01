@@ -13,14 +13,16 @@ if(!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
 $link .= "://";
 $link .= $_SERVER['HTTP_HOST'] ?? 'localhost';
 $link .= $_SERVER['REQUEST_URI'] ?? '/';
-if(!isset($_SESSION['userdata']) && !strpos($link, 'login.php')){
+$is_admin_logged_in = isset($_SESSION['userdata']) && (int)($_SESSION['userdata']['login_type'] ?? 0) === 1;
+if(!$is_admin_logged_in && !strpos($link, 'login.php')){
+	if(isset($_SESSION['userdata']) && (int)($_SESSION['userdata']['login_type'] ?? 0) !== 1){
+		redirect('index.php');
+		exit;
+	}
 	redirect('admin/login.php');
+	exit;
 }
-if(isset($_SESSION['userdata']) && strpos($link, 'login.php')){
+if($is_admin_logged_in && strpos($link, 'login.php')){
 	redirect('admin/index.php');
-}
-$module = array('','admin','faculty','student');
-if(isset($_SESSION['userdata']) && (strpos($link, 'index.php') || strpos($link, 'admin/')) && $_SESSION['userdata']['login_type'] !=  1){
-	echo "<script>alert('Access Denied!');location.replace('".base_url.$module[$_SESSION['userdata']['login_type']]."/index.php');</script>";
-    exit;
+	exit;
 }

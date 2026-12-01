@@ -373,9 +373,12 @@ Class Master extends DBConnection {
 			else
 				$this->settings->set_flashdata('success',"Account successfully updated.");
 			foreach($_POST as $k =>$v){
+				if($k != 'password'){
 					$this->settings->set_userdata($k,$v);
+				}
 			}
 			$this->settings->set_userdata('id',$id);
+			$this->settings->set_userdata('login_type',2);
 
 		}else{
 			$resp['status'] = 'failed';
@@ -489,11 +492,19 @@ Class Master extends DBConnection {
 			$order_id = $this->conn->insert_id;
 			$data = '';
 			$cart = $this->conn->query("SELECT c.*,p.name,i.price,p.id as pid from `cart` c inner join `inventory` i on i.id=c.inventory_id inner join products p on p.id = i.product_id where c.client_id ='{$client_id}' ");
-			while($row= $cart->fetch_assoc()):
-				if(!empty($data)) $data .= ", ";
-				$total = $row['price'] * $row['quantity'];
-				$data .= "('{$order_id}','{$row['pid']}','{$row['quantity']}','{$row['price']}', $total)";
-			endwhile;
+			if($cart && $cart instanceof mysqli_result){
+				while($row= $cart->fetch_assoc()):
+					if(!empty($data)) $data .= ", ";
+					$total = $row['price'] * $row['quantity'];
+					$data .= "('{$order_id}','{$row['pid']}','{$row['quantity']}','{$row['price']}', $total)";
+				endwhile;
+			}
+			if(empty($data)){
+				$this->conn->query("DELETE FROM `orders` where id = '{$order_id}'");
+				$resp['status'] = 'failed';
+				$resp['msg'] = 'Your cart is empty.';
+				return json_encode($resp);
+			}
 			$list_sql = "INSERT INTO `order_list` (order_id,product_id,quantity,price,total) VALUES {$data} ";
 			$save_olist = $this->conn->query($list_sql);
 			if($this->capture_err())
@@ -543,18 +554,21 @@ Class Master extends DBConnection {
 	}
 	function update_account(){
 		extract($_POST);
+		$id = (int)($id ?? $this->settings->userdata('id'));
 		$data = "";
 		if(!empty($password)){
-			$_POST['password'] = md5($password);
-			if(md5($cpassword) != $this->settings->userdata('password')){
+			$curQry = $this->conn->query("SELECT password FROM `clients` WHERE id = '{$id}' LIMIT 1");
+			$curRow = ($curQry && $curQry instanceof mysqli_result) ? $curQry->fetch_assoc() : null;
+			if(!$curRow || md5($cpassword ?? '') != $curRow['password']){
 				$resp['status'] = 'failed';
 				$resp['msg'] = "Current Password is Incorrect";
 				return json_encode($resp);
 				exit;
 			}
-
+			$_POST['password'] = md5($password);
 		}
-		$check = $this->conn->query("SELECT * FROM `clients`  where `email`='{$email}' and `id` != $id ")->num_rows;
+		$emailEsc = $this->conn->real_escape_string($email ?? '');
+		$check = $this->conn->query("SELECT * FROM `clients`  where `email`='{$emailEsc}' and `id` != $id ")->num_rows;
 		if($check > 0){
 			$resp['status'] = 'failed';
 			$resp['msg'] = "Email already taken.";
@@ -562,19 +576,20 @@ Class Master extends DBConnection {
 			exit;
 		}
 		foreach($_POST as $k =>$v){
-			if($k == 'cpassword' || ($k == 'password' && empty($v)))
+			if($k == 'cpassword' || $k == 'id' || ($k == 'password' && empty($v)))
 				continue;
 				if(!empty($data)) $data .=",";
-					$data .= " `{$k}`='{$v}' ";
+					$valEsc = $this->conn->real_escape_string($v);
+					$data .= " `{$k}`='{$valEsc}' ";
 		}
 		$save = $this->conn->query("UPDATE `clients` set $data where id = $id ");
 		if($save){
 			foreach($_POST as $k =>$v){
-				if($k != 'cpassword')
+				if($k != 'cpassword' && $k != 'password')
 				$this->settings->set_userdata($k,$v);
 			}
 			
-			$this->settings->set_userdata('id',$this->conn->insert_id);
+			$this->settings->set_userdata('id',$id);
 			$resp['status'] = 'success';
 		}else{
 			$resp['status'] = 'failed';

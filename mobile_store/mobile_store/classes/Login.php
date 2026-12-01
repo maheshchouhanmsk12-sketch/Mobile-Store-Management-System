@@ -37,9 +37,28 @@ class Login extends DBConnection {
 		}
 	}
 	public function logout(){
-		if($this->settings->sess_des()){
-			redirect('admin/login.php');
+		$this->settings->sess_des();
+		$_SESSION = array();
+		if (ini_get('session.use_cookies')) {
+			$params = session_get_cookie_params();
+			@setcookie(
+				session_name(),
+				'',
+				time() - 42000,
+				$params['path'] ?? '/',
+				$params['domain'] ?? '',
+				(bool)($params['secure'] ?? false),
+				(bool)($params['httponly'] ?? true)
+			);
 		}
+		@session_destroy();
+		if (!headers_sent()) {
+			header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+			header('Pragma: no-cache');
+			header('Location: ' . base_url . 'admin/login.php');
+			exit;
+		}
+		redirect('admin/login.php');
 	}
 	function login_user(){
 		if(!($this->conn instanceof mysqli)){
@@ -56,7 +75,7 @@ class Login extends DBConnection {
 					$this->settings->set_userdata($k,$v);
 				}
 			}
-			$this->settings->set_userdata('login_type',1);
+			$this->settings->set_userdata('login_type',2);
 			$resp['status'] = 'success';
 		}else{
 			$resp['status'] = 'incorrect';

@@ -61,7 +61,9 @@
               </div>
           </li>
           <li class="nav-item">
-            
+            <a class="nav-link text-white" href="<?php echo base_url.'classes/Login.php?f=logout' ?>" title="Logout">
+              <i class="fas fa-sign-out-alt"></i> Logout
+            </a>
           </li>
          <!--  <li class="nav-item">
             <a class="nav-link" data-widget="control-sidebar" data-slide="true" href="#" role="button">

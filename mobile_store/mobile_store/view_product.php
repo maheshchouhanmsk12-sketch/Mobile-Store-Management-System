@@ -42,14 +42,14 @@
                 <h1 class="display-5 fw-bolder border-bottom border-primary pb-1"><?php echo $name ?></h1>
                 <p class="m-0"><small>Brand: <?php echo $bname ?></small></p>
                 <div class="fs-5 mb-5">
-                &#8369; <span id="price"><?php echo number_format($inv[0]['price']) ?></span>
+                &#8369; <span id="price"><?php echo !empty($inv) ? number_format((float)$inv[0]['price']) : '0' ?></span>
                 <br>
-                <span><small><b>Available Stock:</b> <span id="avail"><?php echo $inv[0]['quantity'] ?></span></small></span>
+                <span><small><b>Available Stock:</b> <span id="avail"><?php echo !empty($inv) ? $inv[0]['quantity'] : '0' ?></span></small></span>
                 </div>
                 <form action="" id="add-cart">
                 <div class="d-flex">
-                    <input type="hidden" name="price" value="<?php echo $inv[0]['price'] ?>">
-                    <input type="hidden" name="inventory_id" value="<?php echo $inv[0]['id'] ?>">
+                    <input type="hidden" name="price" value="<?php echo !empty($inv) ? $inv[0]['price'] : '0' ?>">
+                    <input type="hidden" name="inventory_id" value="<?php echo !empty($inv) ? $inv[0]['id'] : '' ?>">
                     <input class="form-control text-center me-3" id="inputQuantity" type="num" value="1" style="max-width: 3rem" name="quantity" />
                     <button class="btn btn-outline-dark flex-shrink-0" type="submit">
                         <i class="bi-cart-fill me-1"></i>
