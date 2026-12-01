@@ -6,24 +6,27 @@ A full-stack **Mobile Store Management System** built with PHP 8.2, Apache, Boot
 
 ## Live Application Links
 
-- **Live App URL (Render):** `https://mobile-store-management-system.onrender.com/` *(replace with your exact Render service URL after blueprint deploy)*
-- **1-Click Database Setup & Health Check:** `https://<your-render-url>/db_setup.php`
-- **Health Check JSON:** `https://<your-render-url>/db_setup.php?health=1`
-- **Admin Login Page:** `https://<your-render-url>/admin/login.php`
-- **Storefront Home:** `https://<your-render-url>/index.php`
+- **Live App URL (Render):** https://mobile-store-management-system.onrender.com/
+- **1-Click Database Setup & Health Check:** https://mobile-store-management-system.onrender.com/db_setup.php
+- **Health Check JSON:** https://mobile-store-management-system.onrender.com/db_setup.php?health=1
+- **Admin Login Page:** https://mobile-store-management-system.onrender.com/admin/login.php
+- **Storefront Home:** https://mobile-store-management-system.onrender.com/index.php
 
 ---
 
 ## Default Login Credentials
 
 ### Admin Panel (`/admin/login.php`)
+- **Login URL:** https://mobile-store-management-system.onrender.com/admin/login.php
 - **Admin Username (ID):** `admin`
 - **Admin Password:** `admin123`
 
 > **Security Tip:** After logging in, please change the default admin password from **My Account** (`admin/index.php?page=user`).
 
 ### Sample Customer Account (Storefront)
+- **Login URL:** https://mobile-store-management-system.onrender.com/ (click **Login** in top navbar)
 - **Email:** `cblake@gmail.com`
+- **Password:** `cblake`
 - Or create a new customer account directly using **Login -> Create Account** on the storefront.
 
 ---
