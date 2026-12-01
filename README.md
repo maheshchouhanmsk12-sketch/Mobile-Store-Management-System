@@ -38,7 +38,7 @@ Set the following Environment Variables in your **Render Web Service -> Environm
 | `DB_PORT` | `26284` *(your Aiven custom 5-digit port)* | Aiven MySQL Port |
 | `DB_USERNAME` | `avnadmin` | Aiven MySQL Username |
 | `DB_PASSWORD` | `<your-aiven-password>` | Aiven MySQL Password |
-| `DB_NAME` | `defaultdb` | Aiven MySQL Database Name |
+| `DB_NAME` | `mobile_store_db` | Dedicated isolated MySQL database name (auto-created by `db_setup.php` if missing) |
 | `DB_SSL` | `true` | Enables `MYSQLI_CLIENT_SSL` required by Aiven |
 | `BASE_URL` | `https://<your-render-app>.onrender.com/` | Public base URL (auto-detected if omitted) |
 
@@ -48,7 +48,8 @@ Set the following Environment Variables in your **Render Web Service -> Environm
 
 1. **Create Aiven MySQL Service:**
    - Sign in to [Aiven Console](https://console.aiven.io/) and create a **MySQL** service.
-   - Copy the **Host**, **Port** (5-digit), **User** (`avnadmin`), **Password**, and **Database** (`defaultdb`).
+   - Copy the **Host**, **Port** (5-digit), **User** (`avnadmin`), and **Password**.
+   - Use a dedicated database name like `mobile_store_db` (instead of `defaultdb`) so it stays isolated from other projects sharing the same Aiven MySQL service. `db_setup.php` will automatically create `mobile_store_db` if it does not exist yet.
 
 2. **Deploy on Render:**
    - Connect this GitHub repository (`https://github.com/maheshchouhanmsk12-sketch/Mobile-Store-Management-System`) in [Render](https://dashboard.render.com/) using **Blueprint** (`render.yaml`) or **Web Service (Docker)**.

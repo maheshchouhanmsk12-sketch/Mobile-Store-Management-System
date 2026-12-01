@@ -44,6 +44,37 @@ function msms_create_db_connection(&$errOut = '', &$sslInfo = array()) {
 
     try {
         $ok = @$mysqli->real_connect($host, $user, $pass, $name, $port, null, $flags);
+        // If target database does not exist yet (errno 1049), connect without DB and auto-create it
+        if ((!$ok || $mysqli->connect_errno === 1049) && $name !== '') {
+            $bootstrap = mysqli_init();
+            if ($bootstrap) {
+                @$bootstrap->options(MYSQLI_OPT_CONNECT_TIMEOUT, 10);
+                if ($ssl) {
+                    $caPath = defined('DB_SSL_CA') ? DB_SSL_CA : '';
+                    if ($caPath !== '' && is_file($caPath)) {
+                        $bootstrap->ssl_set(null, null, $caPath, null, null);
+                    } else {
+                        if (defined('MYSQLI_OPT_SSL_VERIFY_SERVER_CERT')) {
+                            @$bootstrap->options(MYSQLI_OPT_SSL_VERIFY_SERVER_CERT, false);
+                        }
+                        $bootstrap->ssl_set(null, null, null, null, null);
+                    }
+                }
+                if (@$bootstrap->real_connect($host, $user, $pass, '', $port, null, $flags)) {
+                    $safeDb = str_replace('`', '``', $name);
+                    if (@$bootstrap->query("CREATE DATABASE IF NOT EXISTS `{$safeDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")) {
+                        @$bootstrap->select_db($name);
+                        @$mysqli->close();
+                        $mysqli = $bootstrap;
+                        $ok = true;
+                    } else {
+                        $errOut = $bootstrap->error ?: 'Failed to create database `' . $name . '`';
+                        @$bootstrap->close();
+                        return null;
+                    }
+                }
+            }
+        }
         if (!$ok || $mysqli->connect_errno) {
             $errOut = $mysqli->connect_error ?: 'Unable to connect to MySQL server.';
             return null;
