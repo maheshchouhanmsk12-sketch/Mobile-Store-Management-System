@@ -19,7 +19,7 @@ class Login extends DBConnection {
 		if(!($this->conn instanceof mysqli)){
 			return json_encode(array('status'=>'failed','msg'=>'Database connection error.'));
 		}
-		$username = $this->conn->real_escape_string($_POST['username'] ?? '');
+		$username = $this->conn->real_escape_string(trim($_POST['username'] ?? ''));
 		$password = $_POST['password'] ?? '';
 		$passHash = md5($password);
 
@@ -64,11 +64,11 @@ class Login extends DBConnection {
 		if(!($this->conn instanceof mysqli)){
 			return json_encode(array('status'=>'failed','_error'=>'Database connection error.'));
 		}
-		$email = $this->conn->real_escape_string($_POST['email'] ?? '');
+		$email = $this->conn->real_escape_string(trim($_POST['email'] ?? ''));
 		$password = $_POST['password'] ?? '';
 		$passHash = md5($password);
 
-		$qry = @$this->conn->query("SELECT * from clients where email = '{$email}' and password = '{$passHash}' ");
+		$qry = @$this->conn->query("SELECT * from clients where LOWER(email) = LOWER('{$email}') and password = '{$passHash}' ");
 		if($qry && $qry instanceof mysqli_result && $qry->num_rows > 0){
 			foreach($qry->fetch_array() as $k => $v){
 				if(!is_numeric($k) && $k != 'password'){

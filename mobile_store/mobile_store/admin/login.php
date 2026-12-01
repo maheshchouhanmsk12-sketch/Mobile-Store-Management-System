@@ -36,8 +36,11 @@
           </div>
         </div>
         <div class="input-group mb-3">
-          <input type="password" class="form-control"  name="password" placeholder="Password">
+          <input type="password" class="form-control" id="admin-login-pass" name="password" placeholder="Password">
           <div class="input-group-append">
+            <button type="button" class="btn btn-outline-secondary" id="toggle-admin-pass" title="Show/Hide Password">
+              <span class="fas fa-eye"></span>
+            </button>
             <div class="input-group-text">
               <span class="fas fa-lock"></span>
             </div>
@@ -77,6 +80,12 @@
 <script>
   $(document).ready(function(){
     end_loader();
+    $('#toggle-admin-pass').click(function(){
+      var $inp = $('#admin-login-pass');
+      var isPwd = $inp.attr('type') === 'password';
+      $inp.attr('type', isPwd ? 'text' : 'password');
+      $(this).find('span').toggleClass('fa-eye fa-eye-slash');
+    });
   })
 </script>
 </body>
