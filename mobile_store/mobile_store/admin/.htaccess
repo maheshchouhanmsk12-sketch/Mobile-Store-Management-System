@@ -1,0 +1,21 @@
+<IfModule mod_dir.c>
+    DirectoryIndex index.php index.html
+    DirectorySlash Off
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Smart port-stripping trailing slash rule for admin subdirectories
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_URI} !/$
+    RewriteCond %{HTTP_HOST} ^([^:]+)(?::10000)?$ [NC]
+    RewriteCond %{HTTP:X-Forwarded-Proto} =https [OR]
+    RewriteCond %{HTTPS} =on
+    RewriteRule ^(.+)$ https://%1/admin/$1/ [R=301,L]
+
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_URI} !/$
+    RewriteCond %{HTTP_HOST} ^([^:]+)(?::10000)?$ [NC]
+    RewriteRule ^(.+)$ http://%1/admin/$1/ [R=301,L]
+</IfModule>

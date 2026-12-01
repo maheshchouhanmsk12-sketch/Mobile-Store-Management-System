@@ -1,0 +1,28 @@
+<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+</IfModule>
+
+<IfModule mod_dir.c>
+    DirectoryIndex index.php index.html
+    DirectorySlash Off
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Direct routing for /admin to avoid trailing-slash redirect with internal :10000 port
+    RewriteRule ^admin/?$ admin/index.php [L]
+
+    # Smart port-stripping trailing slash rule for subdirectories behind Render reverse proxy
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_URI} !/$
+    RewriteCond %{HTTP_HOST} ^([^:]+)(?::10000)?$ [NC]
+    RewriteCond %{HTTP:X-Forwarded-Proto} =https [OR]
+    RewriteCond %{HTTPS} =on
+    RewriteRule ^(.+)$ https://%1/$1/ [R=301,L]
+
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_URI} !/$
+    RewriteCond %{HTTP_HOST} ^([^:]+)(?::10000)?$ [NC]
+    RewriteRule ^(.+)$ http://%1/$1/ [R=301,L]
+</IfModule>
