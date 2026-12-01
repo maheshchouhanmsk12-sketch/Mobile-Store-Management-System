@@ -61,14 +61,24 @@ if(!function_exists('msms_detect_base_url')){
     }
 }
 
+if(!function_exists('msms_env_any')){
+    function msms_env_any($keys, $default = ''){
+        foreach((array)$keys as $k){
+            $val = msms_env($k, '');
+            if($val !== '') return $val;
+        }
+        return $default;
+    }
+}
+
 if(!defined('base_url')) define('base_url', msms_detect_base_url());
 if(!defined('base_app')) define('base_app', str_replace('\\','/',__DIR__).'/' );
 if(!defined('dev_data')) define('dev_data', $dev_data);
 
-if(!defined('DB_SERVER')) define('DB_SERVER', msms_env('DB_SERVER', 'localhost'));
+if(!defined('DB_SERVER')) define('DB_SERVER', msms_env_any(array('DB_SERVER', 'DB_HOST'), 'localhost'));
 if(!defined('DB_PORT')) define('DB_PORT', (int)msms_env('DB_PORT', '3306'));
-if(!defined('DB_USERNAME')) define('DB_USERNAME', msms_env('DB_USERNAME', 'root'));
-if(!defined('DB_PASSWORD')) define('DB_PASSWORD', msms_env('DB_PASSWORD', ''));
+if(!defined('DB_USERNAME')) define('DB_USERNAME', msms_env_any(array('DB_USERNAME', 'DB_USER'), 'root'));
+if(!defined('DB_PASSWORD')) define('DB_PASSWORD', msms_env_any(array('DB_PASSWORD', 'DB_PASS'), ''));
 if(!defined('DB_NAME')) define('DB_NAME', msms_env('DB_NAME', 'mobile_store_db'));
 
 $ssl_env = strtolower(msms_env('DB_SSL', ''));
