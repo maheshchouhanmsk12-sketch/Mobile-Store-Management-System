@@ -137,7 +137,7 @@ class D1Connection {
             return false;
         }
 
-        $res = $this->rawQuery('SELECT sqlite_version() AS ver');
+        $res = $this->rawQuery('SELECT 1 AS ok');
         if ($res === false) {
             $this->connect_errno = $this->errno ?: 2002;
             $this->connect_error = $this->error ?: 'Unable to connect to Cloudflare D1.';
@@ -145,10 +145,7 @@ class D1Connection {
             return false;
         }
 
-        if ($res instanceof D1Result) {
-            $row = $res->fetch_assoc();
-            $this->server_info = $row['ver'] ?? 'SQLite (D1)';
-        }
+        $this->server_info = 'Cloudflare D1 (SQLite)';
         $this->connected = true;
         $this->connect_errno = 0;
         $this->connect_error = '';
@@ -308,6 +305,10 @@ class D1Connection {
 
             $body = curl_exec($ch);
             if ($body === false) {
+                usleep(150000);
+                $body = curl_exec($ch);
+            }
+            if ($body === false) {
                 $this->errno = curl_errno($ch) ?: 2002;
                 $this->error = 'Cloudflare D1 HTTP error: ' . curl_error($ch);
                 return false;
@@ -332,6 +333,10 @@ class D1Connection {
         ));
 
         $body = @file_get_contents($url, false, $context);
+        if ($body === false) {
+            usleep(150000);
+            $body = @file_get_contents($url, false, $context);
+        }
         if ($body === false) {
             $err = error_get_last();
             $this->errno = 2002;
@@ -530,7 +535,7 @@ class D1Connection {
                 }
 
                 if (preg_match('/^VERSION\s*\(\s*\)/i', $rest, $m)) {
-                    $out .= 'sqlite_version()';
+                    $out .= "'Cloudflare D1'";
                     $i += strlen($m[0]) - 1;
                     continue;
                 }
