@@ -1,8 +1,10 @@
 <?php 
- $products = $conn->query("SELECT p.*,b.name as bname FROM `products` p inner join brands b on p.brand_id = b.id where md5(p.id) = '{$_GET['id']}' ");
- if($products->num_rows > 0){
+ $prodId = isset($_GET['id']) ? msms_resolve_md5_id($conn, 'products', $_GET['id']) : null;
+ $id = 0; $name = ''; $bname = ''; $specs = ''; $category_id = 0; $sub_category_id = 0; $fileO = array(); $inv = array();
+ $products = $conn->query("SELECT p.*,b.name as bname FROM `products` p inner join brands b on p.brand_id = b.id where p.id = '".(int)($prodId ?? 0)."' ");
+ if($products && $products->num_rows > 0){
      foreach($products->fetch_assoc() as $k => $v){
-         $$k= stripslashes($v);
+         $$k= stripslashes((string)$v);
      }
     $upload_path = base_app.'/uploads/product_'.$id;
     $img = "";
@@ -14,7 +16,7 @@
     }
     $inventory = $conn->query("SELECT * FROM inventory where product_id = ".$id);
     $inv = array();
-    while($ir = $inventory->fetch_assoc()){
+    while($inventory && $ir = $inventory->fetch_assoc()){
         $inv[] = $ir;
     }
  }

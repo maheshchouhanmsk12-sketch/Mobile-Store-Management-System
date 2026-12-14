@@ -19,15 +19,15 @@
                         <li class="nav-item"><a class="nav-link text-white" aria-current="page" href="./">Home</a></li>
                         <?php 
                         $count_cats = 0;
-                        $cat_qry = (isset($conn) && $conn instanceof mysqli) ? @$conn->query("SELECT * FROM categories where status = 1  limit 3") : false;
-                        $count_cats_qry = (isset($conn) && $conn instanceof mysqli) ? @$conn->query("SELECT * FROM categories where status = 1 ") : false;
-                        if($count_cats_qry && $count_cats_qry instanceof mysqli_result){
+                        $cat_qry = (isset($conn) && msms_is_db_connected($conn)) ? @$conn->query("SELECT * FROM categories where status = 1  limit 3") : false;
+                        $count_cats_qry = (isset($conn) && msms_is_db_connected($conn)) ? @$conn->query("SELECT * FROM categories where status = 1 ") : false;
+                        if($count_cats_qry && msms_is_db_result($count_cats_qry)){
                           $count_cats = $count_cats_qry->num_rows;
                         }
-                        if($cat_qry && $cat_qry instanceof mysqli_result):
+                        if($cat_qry && msms_is_db_result($cat_qry)):
                         while($crow = $cat_qry->fetch_assoc()):
                           $sub_qry = @$conn->query("SELECT * FROM sub_categories where status = 1 and parent_id = '{$crow['id']}'");
-                          if(!$sub_qry || !($sub_qry instanceof mysqli_result) || $sub_qry->num_rows <= 0):
+                          if(!$sub_qry || !msms_is_db_result($sub_qry) || $sub_qry->num_rows <= 0):
                         ?>
                         <li class="nav-item"><a class="nav-link text-white" aria-current="page" href="./?p=products&c=<?php echo md5($crow['id']) ?>"><?php echo $crow['category'] ?></a></li>
                         
@@ -56,9 +56,9 @@
                             Cart
                             <span class="badge bg-dark text-white ms-1 rounded-pill" id="cart-count">
                               <?php 
-                              if(isset($_SESSION['userdata']['id']) && isset($conn) && $conn instanceof mysqli):
+                              if(isset($_SESSION['userdata']['id']) && isset($conn) && msms_is_db_connected($conn)):
                                 $cart_res = @$conn->query("SELECT SUM(quantity) as items from `cart` where client_id =".(int)$_settings->userdata('id'));
-                                $count = ($cart_res && $cart_res instanceof mysqli_result) ? ($cart_res->fetch_assoc()['items'] ?? 0) : 0;
+                                $count = ($cart_res && msms_is_db_result($cart_res)) ? ($cart_res->fetch_assoc()['items'] ?? 0) : 0;
                                 echo ($count > 0 ? $count : 0);
                               else:
                                 echo "0";

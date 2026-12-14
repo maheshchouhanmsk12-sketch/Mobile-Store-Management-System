@@ -1,15 +1,46 @@
 <?php
 /**
- * 1-Click Aiven Cloud MySQL Database Importer & Health Check
+ * 1-Click Cloudflare D1 (and Legacy MySQL) Database Importer & Health Check
  * Mobile Store Management System
  */
 require_once(__DIR__ . '/initialize.php');
+require_once(__DIR__ . '/classes/D1Client.php');
 
 if (function_exists('mysqli_report')) {
     mysqli_report(MYSQLI_REPORT_OFF);
 }
 
-function msms_create_db_connection(&$errOut = '', &$sslInfo = array()) {
+function msms_create_db_connection(&$errOut = '', &$connInfo = array()) {
+    $driver = defined('DB_DRIVER') ? strtolower((string)DB_DRIVER) : 'mysql';
+
+    if ($driver === 'd1') {
+        $accountId = defined('CF_ACCOUNT_ID') ? CF_ACCOUNT_ID : '';
+        $dbId = defined('CF_D1_DATABASE_ID') ? CF_D1_DATABASE_ID : '';
+        $apiToken = defined('CF_API_TOKEN') ? CF_API_TOKEN : '';
+        $apiBase = defined('CF_D1_API_BASE') ? CF_D1_API_BASE : 'https://api.cloudflare.com/client/v4';
+
+        $d1 = new D1Connection($accountId, $dbId, $apiToken, $apiBase);
+        if (!$d1->connect()) {
+            $errOut = $d1->connect_error ?: 'Unable to connect to Cloudflare D1.';
+            $connInfo = array(
+                'driver' => 'd1',
+                'ssl_enabled' => true,
+                'ssl_cipher' => 'HTTPS TLS (Cloudflare API)',
+                'server_version' => 'N/A'
+            );
+            return null;
+        }
+
+        $connInfo = array(
+            'driver' => 'd1',
+            'ssl_enabled' => true,
+            'ssl_cipher' => 'HTTPS TLS (Cloudflare API)',
+            'server_version' => 'SQLite ' . ($d1->server_info ?: 'D1')
+        );
+        return $d1;
+    }
+
+    // Legacy MySQL fallback
     $host = defined('DB_SERVER') ? DB_SERVER : 'localhost';
     $port = defined('DB_PORT') ? (int)DB_PORT : 3306;
     $user = defined('DB_USERNAME') ? DB_USERNAME : 'root';
@@ -44,37 +75,6 @@ function msms_create_db_connection(&$errOut = '', &$sslInfo = array()) {
 
     try {
         $ok = @$mysqli->real_connect($host, $user, $pass, $name, $port, null, $flags);
-        // If target database does not exist yet (errno 1049), connect without DB and auto-create it
-        if ((!$ok || $mysqli->connect_errno === 1049) && $name !== '') {
-            $bootstrap = mysqli_init();
-            if ($bootstrap) {
-                @$bootstrap->options(MYSQLI_OPT_CONNECT_TIMEOUT, 10);
-                if ($ssl) {
-                    $caPath = defined('DB_SSL_CA') ? DB_SSL_CA : '';
-                    if ($caPath !== '' && is_file($caPath)) {
-                        $bootstrap->ssl_set(null, null, $caPath, null, null);
-                    } else {
-                        if (defined('MYSQLI_OPT_SSL_VERIFY_SERVER_CERT')) {
-                            @$bootstrap->options(MYSQLI_OPT_SSL_VERIFY_SERVER_CERT, false);
-                        }
-                        $bootstrap->ssl_set(null, null, null, null, null);
-                    }
-                }
-                if (@$bootstrap->real_connect($host, $user, $pass, '', $port, null, $flags)) {
-                    $safeDb = str_replace('`', '``', $name);
-                    if (@$bootstrap->query("CREATE DATABASE IF NOT EXISTS `{$safeDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")) {
-                        @$bootstrap->select_db($name);
-                        @$mysqli->close();
-                        $mysqli = $bootstrap;
-                        $ok = true;
-                    } else {
-                        $errOut = $bootstrap->error ?: 'Failed to create database `' . $name . '`';
-                        @$bootstrap->close();
-                        return null;
-                    }
-                }
-            }
-        }
         if (!$ok || $mysqli->connect_errno) {
             $errOut = $mysqli->connect_error ?: 'Unable to connect to MySQL server.';
             return null;
@@ -93,10 +93,11 @@ function msms_create_db_connection(&$errOut = '', &$sslInfo = array()) {
             $row = $verRes->fetch_assoc();
             $verVal = $row['ver'] ?? '';
         }
-        $sslInfo = array(
+        $connInfo = array(
+            'driver' => 'mysql',
             'ssl_enabled' => $ssl,
             'ssl_cipher' => $cipherVal !== '' ? $cipherVal : ($ssl ? 'TLS Active' : 'Disabled'),
-            'server_version' => $verVal
+            'server_version' => 'MySQL ' . $verVal
         );
         return $mysqli;
     } catch (\Throwable $e) {
@@ -105,27 +106,39 @@ function msms_create_db_connection(&$errOut = '', &$sslInfo = array()) {
     }
 }
 
+function msms_is_conn_active($conn) {
+    return ($conn instanceof D1Connection && $conn->is_connected()) || ($conn instanceof mysqli);
+}
+
+function msms_is_res_valid($res) {
+    return ($res instanceof D1Result) || ($res instanceof mysqli_result);
+}
+
 function msms_get_db_status($conn) {
     $tables = array();
     $adminUser = null;
     $systemName = null;
 
-    if ($conn instanceof mysqli) {
-        $res = @$conn->query("SHOW TABLES");
-        if ($res && $res instanceof mysqli_result) {
-            while ($row = $res->fetch_array(MYSQLI_NUM)) {
+    if (msms_is_conn_active($conn)) {
+        if ($conn instanceof D1Connection) {
+            $res = @$conn->rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name");
+        } else {
+            $res = @$conn->query("SHOW TABLES");
+        }
+        if (msms_is_res_valid($res)) {
+            while ($row = $res->fetch_row()) {
                 $tables[] = $row[0];
             }
         }
         if (in_array('users', $tables, true)) {
             $uRes = @$conn->query("SELECT id, username, firstname, lastname, type FROM `users` WHERE username = 'admin' LIMIT 1");
-            if ($uRes && $uRes instanceof mysqli_result && $uRes->num_rows > 0) {
+            if (msms_is_res_valid($uRes) && $uRes->num_rows > 0) {
                 $adminUser = $uRes->fetch_assoc();
             }
         }
         if (in_array('system_info', $tables, true)) {
             $sRes = @$conn->query("SELECT meta_value FROM `system_info` WHERE meta_field = 'name' LIMIT 1");
-            if ($sRes && $sRes instanceof mysqli_result && $sRes->num_rows > 0) {
+            if (msms_is_res_valid($sRes) && $sRes->num_rows > 0) {
                 $systemName = $sRes->fetch_assoc()['meta_value'] ?? null;
             }
         }
@@ -141,7 +154,7 @@ function msms_get_db_status($conn) {
 }
 
 /**
- * Splits a SQL dump into executable statements while preserving semicolons inside quotes/comments.
+ * Splits a SQL dump into executable statements while preserving semicolons inside quotes, comments, and BEGIN...END triggers.
  */
 function msms_split_sql_statements($sql) {
     $statements = array();
@@ -152,6 +165,7 @@ function msms_split_sql_statements($sql) {
     $inBacktick = false;
     $inLineComment = false;
     $inBlockComment = false;
+    $inBeginEndBlock = false;
 
     for ($i = 0; $i < $len; $i++) {
         $ch = $sql[$i];
@@ -173,12 +187,10 @@ function msms_split_sql_statements($sql) {
         }
 
         if (!$inSingle && !$inDouble && !$inBacktick) {
-            // Line comments: -- or #
             if (($ch === '-' && $next === '-' && ($i + 2 >= $len || $sql[$i + 2] === ' ' || $sql[$i + 2] === "\t" || $sql[$i + 2] === "\r" || $sql[$i + 2] === "\n")) || $ch === '#') {
                 $inLineComment = true;
                 continue;
             }
-            // Block comments: /* ... */ (skip conditional MySQL /*! ... */ or plain comments cleanly)
             if ($ch === '/' && $next === '*') {
                 $inBlockComment = true;
                 $i++;
@@ -187,7 +199,6 @@ function msms_split_sql_statements($sql) {
         }
 
         if ($ch === "'" && !$inDouble && !$inBacktick) {
-            // Check backslash escape
             $bs = 0;
             $j = $i - 1;
             while ($j >= 0 && $sql[$j] === '\\') {
@@ -216,7 +227,19 @@ function msms_split_sql_statements($sql) {
             $inBacktick = !$inBacktick;
         }
 
-        if ($ch === ';' && !$inSingle && !$inDouble && !$inBacktick) {
+        if (!$inSingle && !$inDouble && !$inBacktick) {
+            // Detect CREATE TRIGGER ... BEGIN ... END;
+            if (preg_match('/^\s*CREATE\s+TRIGGER\b/i', $buffer . $ch)) {
+                if (preg_match('/\bBEGIN\b/i', $buffer . $ch)) {
+                    $inBeginEndBlock = true;
+                }
+            }
+            if ($inBeginEndBlock && preg_match('/\bEND\s*$/i', $buffer) && $ch === ';') {
+                $inBeginEndBlock = false;
+            }
+        }
+
+        if ($ch === ';' && !$inSingle && !$inDouble && !$inBacktick && !$inBeginEndBlock) {
             $trimmed = trim($buffer);
             if ($trimmed !== '') {
                 $statements[] = $trimmed;
@@ -235,7 +258,69 @@ function msms_split_sql_statements($sql) {
     return $statements;
 }
 
-function msms_import_sql_file($conn, $sqlFile, $resetExisting = false) {
+function msms_import_d1_sql_file($conn, $sqlFile, $resetExisting = false) {
+    $result = array(
+        'success' => false,
+        'executed' => 0,
+        'skipped' => 0,
+        'errors' => array(),
+        'message' => ''
+    );
+
+    if (!($conn instanceof D1Connection) || !$conn->is_connected()) {
+        $result['message'] = 'Cloudflare D1 connection is not active.';
+        return $result;
+    }
+
+    if (!is_file($sqlFile)) {
+        $result['message'] = 'D1 SQL dump file not found: ' . basename($sqlFile);
+        return $result;
+    }
+
+    $sqlContent = file_get_contents($sqlFile);
+    if ($sqlContent === false || trim($sqlContent) === '') {
+        $result['message'] = 'D1 SQL dump file is empty or unreadable.';
+        return $result;
+    }
+
+    if ($resetExisting) {
+        $trgRes = @$conn->rawQuery("SELECT name FROM sqlite_master WHERE type='trigger'");
+        if ($trgRes instanceof D1Result) {
+            while ($r = $trgRes->fetch_row()) {
+                $safeTrg = str_replace('`', '``', $r[0]);
+                @$conn->rawQuery("DROP TRIGGER IF EXISTS `{$safeTrg}`");
+            }
+        }
+        $tblRes = @$conn->rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'");
+        if ($tblRes instanceof D1Result) {
+            while ($r = $tblRes->fetch_row()) {
+                $safeTbl = str_replace('`', '``', $r[0]);
+                @$conn->rawQuery("DROP TABLE IF EXISTS `{$safeTbl}`");
+            }
+        }
+    }
+
+    $statements = msms_split_sql_statements($sqlContent);
+    foreach ($statements as $stmt) {
+        $ok = @$conn->rawQuery($stmt);
+        if ($ok === false) {
+            $result['errors'][] = "Err {$conn->errno}: {$conn->error}";
+        } else {
+            $result['executed']++;
+        }
+    }
+
+    if (empty($result['errors'])) {
+        $result['success'] = true;
+        $result['message'] = "Cloudflare D1 database imported successfully ({$result['executed']} statements executed).";
+    } else {
+        $result['message'] = 'D1 import completed with ' . count($result['errors']) . ' error(s).';
+    }
+
+    return $result;
+}
+
+function msms_import_mysql_sql_file($conn, $sqlFile, $resetExisting = false) {
     $result = array(
         'success' => false,
         'executed' => 0,
@@ -245,7 +330,7 @@ function msms_import_sql_file($conn, $sqlFile, $resetExisting = false) {
     );
 
     if (!($conn instanceof mysqli)) {
-        $result['message'] = 'Database connection is not active.';
+        $result['message'] = 'MySQL connection is not active.';
         return $result;
     }
 
@@ -260,7 +345,6 @@ function msms_import_sql_file($conn, $sqlFile, $resetExisting = false) {
         return $result;
     }
 
-    // Collect primary key definitions from ALTER TABLE statements so CREATE TABLE works on Aiven (sql_require_primary_key=ON)
     $primaryKeys = array();
     if (preg_match_all('/ALTER\s+TABLE\s+`?([a-zA-Z0-9_]+)`?\s+ADD\s+PRIMARY\s+KEY\s*\(([^)]+)\)/i', $sqlContent, $pkMatches, PREG_SET_ORDER)) {
         foreach ($pkMatches as $m) {
@@ -290,14 +374,10 @@ function msms_import_sql_file($conn, $sqlFile, $resetExisting = false) {
 
     foreach ($statements as $stmt) {
         $upper = strtoupper(ltrim($stmt));
-
-        // Skip transaction wrappers from phpMyAdmin dumps to keep execution clean
         if ($upper === 'START TRANSACTION' || $upper === 'COMMIT') {
             $result['skipped']++;
             continue;
         }
-
-        // Inject PRIMARY KEY into CREATE TABLE if missing (required by Aiven MySQL 8)
         if (preg_match('/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)`?\s*\((.*)\)\s*(.*)$/is', $stmt, $ctMatch)) {
             $tblName = strtolower($ctMatch[1]);
             $colsDef = $ctMatch[2];
@@ -309,26 +389,9 @@ function msms_import_sql_file($conn, $sqlFile, $resetExisting = false) {
                 $stmt = preg_replace('/^CREATE\s+TABLE\s+/i', 'CREATE TABLE IF NOT EXISTS ', $stmt, 1);
             }
         }
-
-        // Skip duplicate ADD PRIMARY KEY if already created inline
-        if (preg_match('/^ALTER\s+TABLE\s+`?([a-zA-Z0-9_]+)`?\s+ADD\s+PRIMARY\s+KEY/i', $stmt)) {
-            $ok = @$conn->query($stmt);
-            if (!$ok) {
-                if ($conn->errno === 1068) {
-                    $result['skipped']++;
-                    continue;
-                }
-                $result['errors'][] = "Errno {$conn->errno}: {$conn->error}";
-            } else {
-                $result['executed']++;
-            }
-            continue;
-        }
-
         $ok = @$conn->query($stmt);
         if (!$ok) {
-            // Ignore duplicate entry if re-importing without reset
-            if (!$resetExisting && $conn->errno === 1062) {
+            if (!$resetExisting && ($conn->errno === 1062 || $conn->errno === 1068)) {
                 $result['skipped']++;
                 continue;
             }
@@ -351,8 +414,9 @@ function msms_import_sql_file($conn, $sqlFile, $resetExisting = false) {
 }
 
 $connErr = '';
-$sslInfo = array('ssl_enabled' => defined('DB_SSL') ? (bool)DB_SSL : false, 'ssl_cipher' => 'N/A', 'server_version' => 'N/A');
-$conn = msms_create_db_connection($connErr, $sslInfo);
+$connInfo = array('driver' => defined('DB_DRIVER') ? DB_DRIVER : 'd1', 'ssl_enabled' => true, 'ssl_cipher' => 'N/A', 'server_version' => 'N/A');
+$conn = msms_create_db_connection($connErr, $connInfo);
+$isD1 = (($connInfo['driver'] ?? '') === 'd1');
 
 // JSON Health Check Endpoint (for Render healthCheckPath and automated checks)
 if (isset($_GET['health'])) {
@@ -361,34 +425,36 @@ if (isset($_GET['health'])) {
     echo json_encode(array(
         'status' => 'ok',
         'php_version' => PHP_VERSION,
-        'db_connected' => ($conn instanceof mysqli),
+        'db_driver' => $connInfo['driver'],
+        'db_connected' => msms_is_conn_active($conn),
         'db_error' => $connErr !== '' ? $connErr : null,
-        'db_host' => defined('DB_SERVER') ? DB_SERVER : '',
-        'db_port' => defined('DB_PORT') ? DB_PORT : 3306,
-        'db_name' => defined('DB_NAME') ? DB_NAME : '',
-        'ssl_enabled' => $sslInfo['ssl_enabled'],
-        'ssl_cipher' => $sslInfo['ssl_cipher'],
-        'mysql_version' => $sslInfo['server_version'],
+        'cf_account_id' => $isD1 && defined('CF_ACCOUNT_ID') ? CF_ACCOUNT_ID : null,
+        'cf_d1_database_id' => $isD1 && defined('CF_D1_DATABASE_ID') ? CF_D1_DATABASE_ID : null,
+        'ssl_enabled' => $connInfo['ssl_enabled'],
+        'ssl_cipher' => $connInfo['ssl_cipher'],
+        'db_version' => $connInfo['server_version'],
         'table_count' => $status['table_count'],
         'tables' => $status['tables'],
         'admin_user_exists' => ($status['admin_user'] !== null),
         'app_ready' => $status['ready']
     ), JSON_PRETTY_PRINT);
-    if ($conn instanceof mysqli) {
+    if (msms_is_conn_active($conn)) {
         @$conn->close();
     }
     exit;
 }
 
-$sqlPath = __DIR__ . '/database/mobile_store_db.sql';
+$sqlPath = $isD1 ? (__DIR__ . '/database/mobile_store_d1.sql') : (__DIR__ . '/database/mobile_store_db.sql');
 $importResult = null;
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'import_db') {
     $reset = !empty($_POST['reset_tables']);
-    $importResult = msms_import_sql_file($conn, $sqlPath, $reset);
+    $importResult = $isD1
+        ? msms_import_d1_sql_file($conn, $sqlPath, $reset)
+        : msms_import_mysql_sql_file($conn, $sqlPath, $reset);
 }
 
 $dbStatus = msms_get_db_status($conn);
-if ($conn instanceof mysqli) {
+if (msms_is_conn_active($conn)) {
     @$conn->close();
 }
 ?>
@@ -397,13 +463,13 @@ if ($conn instanceof mysqli) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aiven DB Setup &amp; Health Check - Mobile Store</title>
+    <title>Cloudflare D1 DB Setup &amp; Health Check - Mobile Store</title>
     <link rel="stylesheet" href="plugins/fontawesome-free/css/all.min.css">
     <link rel="stylesheet" href="dist/css/adminlte.css">
     <style>
         body { background: linear-gradient(135deg, #1b1e2b 0%, #2d1b36 100%); min-height: 100vh; color: #f8f9fa; padding: 30px 15px; }
         .setup-card { max-width: 820px; margin: 0 auto; background: #ffffff; color: #212529; border-radius: 12px; box-shadow: 0 15px 40px rgba(0,0,0,0.4); overflow: hidden; }
-        .setup-header { background: linear-gradient(90deg, #800000, #5a189a); color: #fff; padding: 24px 30px; }
+        .setup-header { background: linear-gradient(90deg, #f38020, #800000); color: #fff; padding: 24px 30px; }
         .setup-body { padding: 28px 30px; }
         .status-badge { font-size: 0.9rem; padding: 6px 12px; border-radius: 20px; font-weight: 600; }
         .table-chip { display: inline-block; background: #f1f3f5; border: 1px solid #dee2e6; border-radius: 6px; padding: 3px 10px; margin: 3px; font-size: 0.85rem; font-family: monospace; }
@@ -413,12 +479,12 @@ if ($conn instanceof mysqli) {
 <div class="setup-card">
     <div class="setup-header d-flex justify-content-between align-items-center flex-wrap">
         <div>
-            <h3 class="mb-1"><i class="fas fa-database mr-2"></i>Aiven Cloud MySQL 1-Click Installer</h3>
+            <h3 class="mb-1"><i class="fas fa-database mr-2"></i><?php echo $isD1 ? 'Cloudflare D1' : 'MySQL'; ?> 1-Click Installer</h3>
             <small class="text-light">Mobile Store Management System &bull; PHP <?php echo htmlspecialchars(PHP_VERSION); ?></small>
         </div>
         <div>
-            <?php if ($conn instanceof mysqli): ?>
-                <span class="badge badge-success status-badge"><i class="fas fa-check-circle mr-1"></i>DB Connected (SSL)</span>
+            <?php if (msms_is_conn_active($conn)): ?>
+                <span class="badge badge-success status-badge"><i class="fas fa-check-circle mr-1"></i><?php echo $isD1 ? 'D1 Connected' : 'DB Connected'; ?></span>
             <?php else: ?>
                 <span class="badge badge-danger status-badge"><i class="fas fa-times-circle mr-1"></i>DB Disconnected</span>
             <?php endif; ?>
@@ -440,23 +506,38 @@ if ($conn instanceof mysqli) {
             </div>
         <?php endif; ?>
 
-        <h5 class="font-weight-bold mb-3"><i class="fas fa-heartbeat text-danger mr-2"></i>Connection &amp; SSL Health Check</h5>
+        <h5 class="font-weight-bold mb-3"><i class="fas fa-heartbeat text-danger mr-2"></i>Connection &amp; Database Health Check</h5>
         <table class="table table-bordered table-sm mb-4">
             <tbody>
                 <tr>
-                    <th style="width: 30%;">DB Host &amp; Port</th>
+                    <th style="width: 30%;">Driver</th>
+                    <td><code><?php echo htmlspecialchars(strtoupper($connInfo['driver'])); ?></code></td>
+                </tr>
+                <?php if ($isD1): ?>
+                <tr>
+                    <th>Cloudflare Account ID</th>
+                    <td><code><?php echo htmlspecialchars(CF_ACCOUNT_ID ?: '(not set)'); ?></code></td>
+                </tr>
+                <tr>
+                    <th>D1 Database ID</th>
+                    <td><code><?php echo htmlspecialchars(CF_D1_DATABASE_ID ?: '(not set)'); ?></code></td>
+                </tr>
+                <?php else: ?>
+                <tr>
+                    <th>DB Host &amp; Port</th>
                     <td><code><?php echo htmlspecialchars(DB_SERVER . ':' . DB_PORT); ?></code></td>
                 </tr>
                 <tr>
                     <th>Database Name</th>
                     <td><code><?php echo htmlspecialchars(DB_NAME); ?></code></td>
                 </tr>
+                <?php endif; ?>
                 <tr>
-                    <th>SSL Encryption</th>
+                    <th>Transport Security</th>
                     <td>
-                        <?php if ($sslInfo['ssl_enabled']): ?>
-                            <span class="badge badge-success">Enabled</span>
-                            <small class="text-muted ml-2">Cipher: <?php echo htmlspecialchars($sslInfo['ssl_cipher']); ?></small>
+                        <?php if ($connInfo['ssl_enabled']): ?>
+                            <span class="badge badge-success">Encrypted</span>
+                            <small class="text-muted ml-2"><?php echo htmlspecialchars($connInfo['ssl_cipher']); ?></small>
                         <?php else: ?>
                             <span class="badge badge-secondary">Disabled</span>
                         <?php endif; ?>
@@ -465,9 +546,9 @@ if ($conn instanceof mysqli) {
                 <tr>
                     <th>Connection Status</th>
                     <td>
-                        <?php if ($conn instanceof mysqli): ?>
+                        <?php if (msms_is_conn_active($conn)): ?>
                             <span class="text-success font-weight-bold"><i class="fas fa-check mr-1"></i>Connected</span>
-                            <small class="text-muted ml-2">MySQL <?php echo htmlspecialchars($sslInfo['server_version']); ?></small>
+                            <small class="text-muted ml-2"><?php echo htmlspecialchars($connInfo['server_version']); ?></small>
                         <?php else: ?>
                             <span class="text-danger font-weight-bold"><i class="fas fa-times mr-1"></i>Failed:</span>
                             <code><?php echo htmlspecialchars($connErr); ?></code>
@@ -503,12 +584,12 @@ if ($conn instanceof mysqli) {
             </tbody>
         </table>
 
-        <?php if ($conn instanceof mysqli): ?>
+        <?php if (msms_is_conn_active($conn)): ?>
             <form method="post" class="mb-4 p-3 bg-light border rounded">
                 <input type="hidden" name="action" value="import_db">
                 <div class="d-flex justify-content-between align-items-center flex-wrap">
                     <div>
-                        <h6 class="font-weight-bold mb-1">Import Dump: <code>database/mobile_store_db.sql</code></h6>
+                        <h6 class="font-weight-bold mb-1">Import Dump: <code>database/<?php echo htmlspecialchars(basename($sqlPath)); ?></code></h6>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="reset_tables" value="1" id="resetTables">
                             <label class="form-check-label small text-muted" for="resetTables">
@@ -523,7 +604,7 @@ if ($conn instanceof mysqli) {
             </form>
         <?php else: ?>
             <div class="alert alert-danger">
-                Please configure <code>DB_SERVER</code>, <code>DB_PORT</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>DB_NAME</code>, and <code>DB_SSL=true</code> in Render Environment Variables first.
+                Please configure <code>CF_API_TOKEN</code> (with <b>Account &rarr; D1 &rarr; Edit</b> permission), <code>CF_ACCOUNT_ID</code>, and <code>CF_D1_DATABASE_ID</code> in Render Environment Variables (or local <code>.env</code>).
             </div>
         <?php endif; ?>
 

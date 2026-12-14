@@ -16,7 +16,8 @@ Class Users extends DBConnection {
 		foreach($_POST as $k => $v){
 			if(!in_array($k,array('id','password'))){
 				if(!empty($data)) $data .=" , ";
-				$data .= " {$k} = '{$v}' ";
+				$vEsc = $this->conn->real_escape_string((string)$v);
+				$data .= " {$k} = '{$vEsc}' ";
 			}
 		}
 		if(!empty($password) && !empty($id)){
@@ -28,8 +29,9 @@ Class Users extends DBConnection {
 		if(isset($_FILES['img']) && $_FILES['img']['tmp_name'] != ''){
 				$fname = 'uploads/'.strtotime(date('y-m-d H:i')).'_'.$_FILES['img']['name'];
 				$move = move_uploaded_file($_FILES['img']['tmp_name'],'../'. $fname);
+				$fnameEsc = $this->conn->real_escape_string($fname);
 				if($move){
-					$data .=" , avatar = '{$fname}' ";
+					$data .=" , avatar = '{$fnameEsc}' ";
 					if(isset($_SESSION['userdata']['avatar']) && is_file('../'.$_SESSION['userdata']['avatar']))
 						unlink('../'.$_SESSION['userdata']['avatar']);
 				}
@@ -95,8 +97,9 @@ Class Users extends DBConnection {
 			if(isset($_FILES['img']) && $_FILES['img']['tmp_name'] != ''){
 				$fname = 'uploads/'.strtotime(date('y-m-d H:i')).'_'.$_FILES['img']['name'];
 				$move = move_uploaded_file($_FILES['img']['tmp_name'],'../'. $fname);
+				$fnameEsc = $this->conn->real_escape_string($fname);
 				if($move){
-					$data .=" , avatar = '{$fname}' ";
+					$data .=" , avatar = '{$fnameEsc}' ";
 					if(isset($_SESSION['userdata']['avatar']) && is_file('../'.$_SESSION['userdata']['avatar']))
 						unlink('../'.$_SESSION['userdata']['avatar']);
 				}
@@ -138,8 +141,9 @@ Class Users extends DBConnection {
 			if(isset($_FILES['img']) && $_FILES['img']['tmp_name'] != ''){
 				$fname = 'uploads/'.strtotime(date('y-m-d H:i')).'_'.$_FILES['img']['name'];
 				$move = move_uploaded_file($_FILES['img']['tmp_name'],'../'. $fname);
+				$fnameEsc = $this->conn->real_escape_string($fname);
 				if($move){
-					$data .=" , avatar = '{$fname}' ";
+					$data .=" , avatar = '{$fnameEsc}' ";
 					if(isset($_SESSION['userdata']['avatar']) && is_file('../'.$_SESSION['userdata']['avatar']))
 						unlink('../'.$_SESSION['userdata']['avatar']);
 				}

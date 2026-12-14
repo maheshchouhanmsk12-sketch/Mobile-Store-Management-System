@@ -16,7 +16,7 @@ class Login extends DBConnection {
 		echo "<h1>Access Denied</h1> <a href='".base_url."'>Go Back.</a>";
 	}
 	public function login(){
-		if(!($this->conn instanceof mysqli)){
+		if(!msms_is_db_connected($this->conn)){
 			return json_encode(array('status'=>'failed','msg'=>'Database connection error.'));
 		}
 		$username = $this->conn->real_escape_string(trim($_POST['username'] ?? ''));
@@ -24,7 +24,7 @@ class Login extends DBConnection {
 		$passHash = md5($password);
 
 		$qry = @$this->conn->query("SELECT * from users where username = '{$username}' and password = '{$passHash}' ");
-		if($qry && $qry instanceof mysqli_result && $qry->num_rows > 0){
+		if($qry && msms_is_db_result($qry) && $qry->num_rows > 0){
 			foreach($qry->fetch_array() as $k => $v){
 				if(!is_numeric($k) && $k != 'password'){
 					$this->settings->set_userdata($k,$v);
@@ -61,7 +61,7 @@ class Login extends DBConnection {
 		redirect('admin/login.php');
 	}
 	function login_user(){
-		if(!($this->conn instanceof mysqli)){
+		if(!msms_is_db_connected($this->conn)){
 			return json_encode(array('status'=>'failed','_error'=>'Database connection error.'));
 		}
 		$email = $this->conn->real_escape_string(trim($_POST['email'] ?? ''));
@@ -69,7 +69,7 @@ class Login extends DBConnection {
 		$passHash = md5($password);
 
 		$qry = @$this->conn->query("SELECT * from clients where LOWER(email) = LOWER('{$email}') and password = '{$passHash}' ");
-		if($qry && $qry instanceof mysqli_result && $qry->num_rows > 0){
+		if($qry && msms_is_db_result($qry) && $qry->num_rows > 0){
 			foreach($qry->fetch_array() as $k => $v){
 				if(!is_numeric($k) && $k != 'password'){
 					$this->settings->set_userdata($k,$v);

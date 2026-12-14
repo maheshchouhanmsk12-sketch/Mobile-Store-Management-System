@@ -26,11 +26,12 @@ Class Master extends DBConnection {
 		foreach($_POST as $k =>$v){
 			if(!in_array($k,array('id'))){
 				if(!empty($data)) $data .=",";
-				$v = addslashes(trim($v));
+				$v = $this->conn->real_escape_string(trim((string)$v));
 				$data .= " `{$k}`='{$v}' ";
 			}
 		}
-		$check = $this->conn->query("SELECT * FROM `brands` where `name` = '{$name}' ".(!empty($id) ? " and id != {$id} " : "")." ")->num_rows;
+		$nameEsc = $this->conn->real_escape_string(trim((string)($name ?? '')));
+		$check = $this->conn->query("SELECT * FROM `brands` where `name` = '{$nameEsc}' ".(!empty($id) ? " and id != ".(int)$id." " : "")." ")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
@@ -77,14 +78,17 @@ Class Master extends DBConnection {
 		foreach($_POST as $k =>$v){
 			if(!in_array($k,array('id','description'))){
 				if(!empty($data)) $data .=",";
-				$data .= " `{$k}`='{$v}' ";
+				$vEsc = $this->conn->real_escape_string(trim((string)$v));
+				$data .= " `{$k}`='{$vEsc}' ";
 			}
 		}
 		if(isset($_POST['description'])){
 			if(!empty($data)) $data .=",";
-				$data .= " `description`='".addslashes(htmlentities($description))."' ";
+				$descEsc = $this->conn->real_escape_string(htmlentities((string)$description));
+				$data .= " `description`='{$descEsc}' ";
 		}
-		$check = $this->conn->query("SELECT * FROM `categories` where `category` = '{$category}' ".(!empty($id) ? " and id != {$id} " : "")." ")->num_rows;
+		$catEsc = $this->conn->real_escape_string(trim((string)($category ?? '')));
+		$check = $this->conn->query("SELECT * FROM `categories` where `category` = '{$catEsc}' ".(!empty($id) ? " and id != ".(int)$id." " : "")." ")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
@@ -131,14 +135,17 @@ Class Master extends DBConnection {
 		foreach($_POST as $k =>$v){
 			if(!in_array($k,array('id','description'))){
 				if(!empty($data)) $data .=",";
-				$data .= " `{$k}`='{$v}' ";
+				$vEsc = $this->conn->real_escape_string(trim((string)$v));
+				$data .= " `{$k}`='{$vEsc}' ";
 			}
 		}
 		if(isset($_POST['description'])){
 			if(!empty($data)) $data .=",";
-				$data .= " `description`='".addslashes(htmlentities($description))."' ";
+				$descEsc = $this->conn->real_escape_string(htmlentities((string)$description));
+				$data .= " `description`='{$descEsc}' ";
 		}
-		$check = $this->conn->query("SELECT * FROM `sub_categories` where `sub_category` = '{$sub_category}' ".(!empty($id) ? " and id != {$id} " : "")." ")->num_rows;
+		$subEsc = $this->conn->real_escape_string(trim((string)($sub_category ?? '')));
+		$check = $this->conn->query("SELECT * FROM `sub_categories` where `sub_category` = '{$subEsc}' ".(!empty($id) ? " and id != ".(int)$id." " : "")." ")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
@@ -180,23 +187,25 @@ Class Master extends DBConnection {
 
 	}
 	function save_product(){
-		foreach($_POST as $k =>$v){
-			$_POST[$k] = addslashes($v);
+		if(!isset($_POST['sub_category_id']) || $_POST['sub_category_id'] === ''){
+			$_POST['sub_category_id'] = '0';
 		}
 		extract($_POST);
 		$data = "";
 		foreach($_POST as $k =>$v){
 			if(!in_array($k,array('id','description'))){
 				if(!empty($data)) $data .=",";
-				$v = addslashes($v);
-				$data .= " `{$k}`='{$v}' ";
+				$vEsc = $this->conn->real_escape_string((string)$v);
+				$data .= " `{$k}`='{$vEsc}' ";
 			}
 		}
 		if(isset($_POST['description'])){
 			if(!empty($data)) $data .=",";
-				$data .= " `description`='".addslashes(htmlentities($description))."' ";
+				$descEsc = $this->conn->real_escape_string(htmlentities((string)$description));
+				$data .= " `description`='{$descEsc}' ";
 		}
-		$check = $this->conn->query("SELECT * FROM `products` where `name` = '{$name}' ".(!empty($id) ? " and id != {$id} " : "")." ")->num_rows;
+		$nameEsc = $this->conn->real_escape_string((string)($name ?? ''));
+		$check = $this->conn->query("SELECT * FROM `products` where `name` = '{$nameEsc}' ".(!empty($id) ? " and id != ".(int)$id." " : "")." ")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
@@ -295,10 +304,12 @@ Class Master extends DBConnection {
 		foreach($_POST as $k =>$v){
 			if(!in_array($k,array('id','description'))){
 				if(!empty($data)) $data .=",";
-				$data .= " `{$k}`='{$v}' ";
+				$vEsc = $this->conn->real_escape_string((string)$v);
+				$data .= " `{$k}`='{$vEsc}' ";
 			}
 		}
-		$check = $this->conn->query("SELECT * FROM `inventory` where `product_id` = '{$product_id}' ".(!empty($id) ? " and id != {$id} " : "")." ")->num_rows;
+		$pidEsc = (int)($product_id ?? 0);
+		$check = $this->conn->query("SELECT * FROM `inventory` where `product_id` = '{$pidEsc}' ".(!empty($id) ? " and id != ".(int)$id." " : "")." ")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
@@ -346,10 +357,12 @@ Class Master extends DBConnection {
 		foreach($_POST as $k =>$v){
 			if(!in_array($k,array('id'))){
 				if(!empty($data)) $data .=",";
-				$data .= " `{$k}`='{$v}' ";
+				$vEsc = $this->conn->real_escape_string((string)$v);
+				$data .= " `{$k}`='{$vEsc}' ";
 			}
 		}
-		$check = $this->conn->query("SELECT * FROM `clients` where `email` = '{$email}' ".(!empty($id) ? " and id != {$id} " : "")." ")->num_rows;
+		$emailEsc = $this->conn->real_escape_string((string)($email ?? ''));
+		$check = $this->conn->query("SELECT * FROM `clients` where `email` = '{$emailEsc}' ".(!empty($id) ? " and id != ".(int)$id." " : "")." ")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
@@ -389,19 +402,23 @@ Class Master extends DBConnection {
 
 	function add_to_cart(){
 		extract($_POST);
-		$data = " client_id = '".$this->settings->userdata('id')."' ";
-		$_POST['price'] = str_replace(",","",$_POST['price']); 
+		$clientId = (int)$this->settings->userdata('id');
+		$data = " client_id = '{$clientId}' ";
+		$_POST['price'] = str_replace(",","",$_POST['price'] ?? '0'); 
 		foreach($_POST as $k =>$v){
 			if(!in_array($k,array('id'))){
 				if(!empty($data)) $data .=",";
-				$data .= " `{$k}`='{$v}' ";
+				$vEsc = $this->conn->real_escape_string((string)$v);
+				$data .= " `{$k}`='{$vEsc}' ";
 			}
 		}
-		$check = $this->conn->query("SELECT * FROM `cart` where `inventory_id` = '{$inventory_id}' and client_id = ".$this->settings->userdata('id'))->num_rows;
+		$invId = (int)($inventory_id ?? 0);
+		$qty = (int)($quantity ?? 1);
+		$check = $this->conn->query("SELECT * FROM `cart` where `inventory_id` = '{$invId}' and client_id = {$clientId}")->num_rows;
 		if($this->capture_err())
 			return $this->capture_err();
 		if($check > 0){
-			$sql = "UPDATE `cart` set quantity = quantity + {$quantity} where `inventory_id` = '{$inventory_id}' and client_id = ".$this->settings->userdata('id');
+			$sql = "UPDATE `cart` set quantity = quantity + {$qty} where `inventory_id` = '{$invId}' and client_id = {$clientId}";
 		}else{
 			$sql = "INSERT INTO `cart` set {$data} ";
 		}
@@ -476,14 +493,20 @@ Class Master extends DBConnection {
 	}
 	function place_order(){
 		extract($_POST);
-		$client_id = $this->settings->userdata('id');
+		$client_id = (int)$this->settings->userdata('id');
 		
+		$pmEsc = $this->conn->real_escape_string((string)($payment_method ?? 'cod'));
+		$otEsc = (int)($order_type ?? 1);
+		$amtEsc = (float)($amount ?? 0);
+		$paidEsc = (int)($paid ?? 0);
+		$addrEsc = $this->conn->real_escape_string((string)($delivery_address ?? ''));
+
 		$data = " client_id = '{$client_id}' ";
-		$data .= " ,payment_method = '{$payment_method}' ";
-		$data .= " ,order_type = '{$order_type}' ";
-		$data .= " ,amount = '{$amount}' ";
-		$data .= " ,paid = '{$paid}' ";
-		$data .= " ,delivery_address = '{$delivery_address}' ";
+		$data .= " ,payment_method = '{$pmEsc}' ";
+		$data .= " ,order_type = '{$otEsc}' ";
+		$data .= " ,amount = '{$amtEsc}' ";
+		$data .= " ,paid = '{$paidEsc}' ";
+		$data .= " ,delivery_address = '{$addrEsc}' ";
 		$order_sql = "INSERT INTO `orders` set $data";
 		$save_order = $this->conn->query($order_sql);
 		if($this->capture_err())
@@ -492,7 +515,7 @@ Class Master extends DBConnection {
 			$order_id = $this->conn->insert_id;
 			$data = '';
 			$cart = $this->conn->query("SELECT c.*,p.name,i.price,p.id as pid from `cart` c inner join `inventory` i on i.id=c.inventory_id inner join products p on p.id = i.product_id where c.client_id ='{$client_id}' ");
-			if($cart && $cart instanceof mysqli_result){
+			if($cart && msms_is_db_result($cart)){
 				while($row= $cart->fetch_assoc()):
 					if(!empty($data)) $data .= ", ";
 					$total = $row['price'] * $row['quantity'];
@@ -558,7 +581,7 @@ Class Master extends DBConnection {
 		$data = "";
 		if(!empty($password)){
 			$curQry = $this->conn->query("SELECT password FROM `clients` WHERE id = '{$id}' LIMIT 1");
-			$curRow = ($curQry && $curQry instanceof mysqli_result) ? $curQry->fetch_assoc() : null;
+			$curRow = ($curQry && msms_is_db_result($curQry)) ? $curQry->fetch_assoc() : null;
 			if(!$curRow || md5($cpassword ?? '') != $curRow['password']){
 				$resp['status'] = 'failed';
 				$resp['msg'] = "Current Password is Incorrect";

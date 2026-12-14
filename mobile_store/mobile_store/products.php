@@ -1,31 +1,33 @@
 <?php 
 $title = "";
 $sub_title = "";
-if(isset($_GET['c']) && isset($_GET['s'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
+$catId = isset($_GET['c']) ? msms_resolve_md5_id($conn, 'categories', $_GET['c']) : null;
+$subId = isset($_GET['s']) ? msms_resolve_md5_id($conn, 'sub_categories', $_GET['s']) : null;
+if($catId !== null && $subId !== null){
+    $cat_qry = $conn->query("SELECT * FROM categories where id = '{$catId}'");
+    if($cat_qry && $cat_qry->num_rows > 0){
         $result =$cat_qry->fetch_assoc();
         $title = $result['category'];
         $cat_description = $result['description'];
     }
- $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
+    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where id = '{$subId}'");
+    if($sub_cat_qry && $sub_cat_qry->num_rows > 0){
         $result =$sub_cat_qry->fetch_assoc();
         $sub_title = $result['sub_category'];
         $sub_cat_description = $result['description'];
     }
 }
-elseif(isset($_GET['c'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
+elseif($catId !== null){
+    $cat_qry = $conn->query("SELECT * FROM categories where id = '{$catId}'");
+    if($cat_qry && $cat_qry->num_rows > 0){
         $result =$cat_qry->fetch_assoc();
         $title = $result['category'];
         $cat_description = $result['description'];
     }
 }
-elseif(isset($_GET['s'])){
-    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
+elseif($subId !== null){
+    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where id = '{$subId}'");
+    if($sub_cat_qry && $sub_cat_qry->num_rows > 0){
         $result =$sub_cat_qry->fetch_assoc();
         $sub_title = $result['sub_category'];
         $sub_cat_description = $result['description'];
@@ -50,8 +52,8 @@ elseif(isset($_GET['s'])){
             <div class="list-group">
                 <a href="./?p=products&c=<?php echo $_GET['c'] ?>" class="list-group-item <?php echo !isset($_GET['s']) ? "active" : "" ?>">All</a>
                 <?php 
-                $sub_cat = $conn->query("SELECT * FROM `sub_categories` where md5(parent_id) =  '{$_GET['c']}' ");
-                while($row = $sub_cat->fetch_assoc()):
+                $sub_cat = $conn->query("SELECT * FROM `sub_categories` where parent_id = '".(int)($catId ?? 0)."' ");
+                while($sub_cat && $row = $sub_cat->fetch_assoc()):
                 ?>
                     <a href="./?p=products&c=<?php echo $_GET['c'] ?>&s=<?php echo md5($row['id']) ?>" class="list-group-item  <?php echo isset($_GET['s']) && $_GET['s'] == md5($row['id']) ? "active" : "" ?>"><?php echo $row['sub_category'] ?></a>
                 <?php endwhile; ?>
@@ -68,14 +70,15 @@ elseif(isset($_GET['s'])){
                     
                     <?php 
                         $whereData = "";
-                        if(isset($_GET['search']))
-                            $whereData = " and (p.name LIKE '%{$_GET['search']}%' or b.name LIKE '%{$_GET['search']}%' or p.specs LIKE '%{$_GET['search']}%')";
-                        elseif(isset($_GET['c']) && isset($_GET['s']))
-                            $whereData = " and (md5(category_id) = '{$_GET['c']}' and md5(sub_category_id) = '{$_GET['s']}')";
+                        if(isset($_GET['search'])){
+                            $searchEsc = $conn->real_escape_string($_GET['search']);
+                            $whereData = " and (p.name LIKE '%{$searchEsc}%' or b.name LIKE '%{$searchEsc}%' or p.specs LIKE '%{$searchEsc}%')";
+                        }elseif(isset($_GET['c']) && isset($_GET['s']))
+                            $whereData = " and (category_id = '".(int)($catId ?? 0)."' and sub_category_id = '".(int)($subId ?? 0)."')";
                         elseif(isset($_GET['c']) && !isset($_GET['s']))
-                            $whereData = " and md5(category_id) = '{$_GET['c']}' ";
+                            $whereData = " and category_id = '".(int)($catId ?? 0)."' ";
                         elseif(isset($_GET['s']) && !isset($_GET['c']))
-                            $whereData = " and md5(sub_category_id) = '{$_GET['s']}' ";
+                            $whereData = " and sub_category_id = '".(int)($subId ?? 0)."' ";
                         $products = $conn->query("SELECT p.*,b.name as bname FROM `products` p inner join brands b on p.brand_id = b.id where p.status = 1 {$whereData} order by rand() ");
                         while($row = $products->fetch_assoc()):
                             $upload_path = base_app.'/uploads/product_'.$row['id'];

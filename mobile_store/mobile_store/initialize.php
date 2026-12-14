@@ -1,15 +1,52 @@
 <?php
 $dev_data = array('id'=>'-1','firstname'=>'Developer','lastname'=>'','username'=>'dev_oretnom','password'=>'5da283a2d990e8d8512cf967df5bc0d0','last_login'=>'','date_updated'=>'','date_added'=>'');
 
+if(!function_exists('msms_load_dotenv')){
+    function msms_load_dotenv($paths){
+        foreach((array)$paths as $path){
+            if(!is_file($path) || !is_readable($path)) continue;
+            $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if(!is_array($lines)) continue;
+            foreach($lines as $line){
+                $line = trim($line);
+                if($line === '' || $line[0] === '#') continue;
+                if(strpos($line, 'export ') === 0){
+                    $line = trim(substr($line, 7));
+                }
+                $eqPos = strpos($line, '=');
+                if($eqPos === false) continue;
+                $key = trim(substr($line, 0, $eqPos));
+                $val = trim(substr($line, $eqPos + 1));
+                if($key === '') continue;
+                $len = strlen($val);
+                if($len >= 2 && (($val[0] === '"' && $val[$len - 1] === '"') || ($val[0] === "'" && $val[$len - 1] === "'"))){
+                    $val = substr($val, 1, -1);
+                }
+                $existing = getenv($key);
+                if($existing === false || $existing === ''){
+                    @putenv($key . '=' . $val);
+                    $_ENV[$key] = $val;
+                    $_SERVER[$key] = $val;
+                }
+            }
+        }
+    }
+}
+
+msms_load_dotenv(array(
+    __DIR__ . '/.env',
+    dirname(__DIR__, 2) . '/.env'
+));
+
 if(!function_exists('msms_env')){
     function msms_env($key, $default = ''){
         $val = getenv($key);
         if($val === false || $val === ''){
-            if(isset($_ENV[$key]) && $_ENV[$key] !== '') return $_ENV[$key];
-            if(isset($_SERVER[$key]) && $_SERVER[$key] !== '') return $_SERVER[$key];
+            if(isset($_ENV[$key]) && $_ENV[$key] !== '') return trim((string)$_ENV[$key]);
+            if(isset($_SERVER[$key]) && $_SERVER[$key] !== '') return trim((string)$_SERVER[$key]);
             return $default;
         }
-        return $val;
+        return trim((string)$val);
     }
 }
 
@@ -75,6 +112,20 @@ if(!defined('base_url')) define('base_url', msms_detect_base_url());
 if(!defined('base_app')) define('base_app', str_replace('\\','/',__DIR__).'/' );
 if(!defined('dev_data')) define('dev_data', $dev_data);
 
+// Cloudflare D1 configuration
+if(!defined('CF_API_TOKEN')) define('CF_API_TOKEN', msms_env_any(array('CF_API_TOKEN', 'CLOUDFLARE_API_TOKEN'), ''));
+if(!defined('CF_ACCOUNT_ID')) define('CF_ACCOUNT_ID', msms_env_any(array('CF_ACCOUNT_ID', 'CLOUDFLARE_ACCOUNT_ID'), ''));
+if(!defined('CF_D1_DATABASE_ID')) define('CF_D1_DATABASE_ID', msms_env_any(array('CF_D1_DATABASE_ID', 'CLOUDFLARE_D1_DATABASE_ID', 'D1_DATABASE_ID'), ''));
+if(!defined('CF_D1_API_BASE')) define('CF_D1_API_BASE', rtrim(msms_env('CF_D1_API_BASE', 'https://api.cloudflare.com/client/v4'), '/'));
+
+$has_d1_creds = (CF_API_TOKEN !== '' && CF_ACCOUNT_ID !== '' && CF_D1_DATABASE_ID !== '');
+$driver_env = strtolower(msms_env('DB_DRIVER', ''));
+if($driver_env === ''){
+    $driver_env = $has_d1_creds ? 'd1' : 'mysql';
+}
+if(!defined('DB_DRIVER')) define('DB_DRIVER', $driver_env);
+
+// Legacy MySQL fallback configuration
 if(!defined('DB_SERVER')) define('DB_SERVER', msms_env_any(array('DB_SERVER', 'DB_HOST'), 'localhost'));
 if(!defined('DB_PORT')) define('DB_PORT', (int)msms_env('DB_PORT', '3306'));
 if(!defined('DB_USERNAME')) define('DB_USERNAME', msms_env_any(array('DB_USERNAME', 'DB_USER'), 'root'));

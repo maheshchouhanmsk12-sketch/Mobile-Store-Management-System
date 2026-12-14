@@ -8,15 +8,15 @@ class SystemSettings extends DBConnection{
 		parent::__construct();
 	}
 	function check_connection(){
-		return ($this->conn instanceof mysqli);
+		return msms_is_db_connected($this->conn);
 	}
 	function load_system_info(){
-		if(!($this->conn instanceof mysqli)){
+		if(!msms_is_db_connected($this->conn)){
 			return false;
 		}
 		$sql = "SELECT * FROM system_info";
 		$qry = @$this->conn->query($sql);
-		if($qry && $qry instanceof mysqli_result){
+		if($qry && msms_is_db_result($qry)){
 			while($row = $qry->fetch_assoc()){
 				$_SESSION['system_info'][$row['meta_field']] = $row['meta_value'];
 			}
@@ -25,12 +25,12 @@ class SystemSettings extends DBConnection{
 		return false;
 	}
 	function update_system_info(){
-		if(!($this->conn instanceof mysqli)){
+		if(!msms_is_db_connected($this->conn)){
 			return false;
 		}
 		$sql = "SELECT * FROM system_info";
 		$qry = @$this->conn->query($sql);
-		if($qry && $qry instanceof mysqli_result){
+		if($qry && msms_is_db_result($qry)){
 			while($row = $qry->fetch_assoc()){
 				if(isset($_SESSION['system_info'][$row['meta_field']])) unset($_SESSION['system_info'][$row['meta_field']]);
 				$_SESSION['system_info'][$row['meta_field']] = $row['meta_value'];
@@ -40,7 +40,7 @@ class SystemSettings extends DBConnection{
 		return false;
 	}
 	function update_settings_info(){
-		if(!($this->conn instanceof mysqli)){
+		if(!msms_is_db_connected($this->conn)){
 			return json_encode(array('status' => 'failed', 'msg' => 'Database connection unavailable.'));
 		}
 		$data = "";
@@ -65,21 +65,23 @@ class SystemSettings extends DBConnection{
 		if(isset($_FILES['img']) && !empty($_FILES['img']['tmp_name'])){
 			$fname = 'uploads/'.strtotime(date('y-m-d H:i')).'_'.$_FILES['img']['name'];
 			$move = move_uploaded_file($_FILES['img']['tmp_name'],'../'. $fname);
+			$fnameEsc = $this->conn->real_escape_string($fname);
 			if(isset($_SESSION['system_info']['logo'])){
-				$qry = $this->conn->query("UPDATE system_info set meta_value = '{$fname}' where meta_field = 'logo' ");
+				$qry = $this->conn->query("UPDATE system_info set meta_value = '{$fnameEsc}' where meta_field = 'logo' ");
 				if(is_file('../'.$_SESSION['system_info']['logo'])) unlink('../'.$_SESSION['system_info']['logo']);
 			}else{
-				$qry = $this->conn->query("INSERT into system_info set meta_value = '{$fname}',meta_field = 'logo' ");
+				$qry = $this->conn->query("INSERT into system_info set meta_value = '{$fnameEsc}',meta_field = 'logo' ");
 			}
 		}
 		if(isset($_FILES['cover']) && !empty($_FILES['cover']['tmp_name'])){
 			$fname = 'uploads/'.strtotime(date('y-m-d H:i')).'_'.$_FILES['cover']['name'];
 			$move = move_uploaded_file($_FILES['cover']['tmp_name'],'../'. $fname);
+			$fnameEsc = $this->conn->real_escape_string($fname);
 			if(isset($_SESSION['system_info']['cover'])){
-				$qry = $this->conn->query("UPDATE system_info set meta_value = '{$fname}' where meta_field = 'cover' ");
+				$qry = $this->conn->query("UPDATE system_info set meta_value = '{$fnameEsc}' where meta_field = 'cover' ");
 				if(is_file('../'.$_SESSION['system_info']['cover'])) unlink('../'.$_SESSION['system_info']['cover']);
 			}else{
-				$qry = $this->conn->query("INSERT into system_info set meta_value = '{$fname}',meta_field = 'cover' ");
+				$qry = $this->conn->query("INSERT into system_info set meta_value = '{$fnameEsc}',meta_field = 'cover' ");
 			}
 		}
 		if(isset($_FILES['banners']) && is_array($_FILES['banners']['tmp_name']) && count($_FILES['banners']['tmp_name']) > 0){

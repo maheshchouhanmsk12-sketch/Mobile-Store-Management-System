@@ -25,8 +25,8 @@ $brands = isset($_GET['b']) ? json_decode(urldecode($_GET['b'])) : array();
                     </div>
                 </a>
                 <?php 
-                $qry = (isset($conn) && $conn instanceof mysqli) ? @$conn->query("SELECT * FROM brands where status =1 order by name asc") : false;
-                if($qry && $qry instanceof mysqli_result):
+                $qry = (isset($conn) && msms_is_db_connected($conn)) ? @$conn->query("SELECT * FROM brands where status =1 order by name asc") : false;
+                if($qry && msms_is_db_result($qry)):
                 while($row=$qry->fetch_assoc()):
                 ?>
                 <li class="list-group-item list-group-item-action">
@@ -79,8 +79,8 @@ $brands = isset($_GET['b']) ? json_decode(urldecode($_GET['b'])) : array();
                         $where = "";
                         if(is_array($brands) && count($brands)>0)
                         $where = " and p.brand_id in (".implode(",",$brands).") " ;
-                        $products = (isset($conn) && $conn instanceof mysqli) ? @$conn->query("SELECT p.*,b.name as bname FROM `products` p inner join brands b on p.brand_id = b.id where p.status = 1 {$where} order by rand() ") : false;
-                        if($products && $products instanceof mysqli_result):
+                        $products = (isset($conn) && msms_is_db_connected($conn)) ? @$conn->query("SELECT p.*,b.name as bname FROM `products` p inner join brands b on p.brand_id = b.id where p.status = 1 {$where} order by rand() ") : false;
+                        if($products && msms_is_db_result($products)):
                         while($row = $products->fetch_assoc()):
                             $upload_path = base_app.'/uploads/product_'.$row['id'];
                             $img = "";
@@ -91,11 +91,11 @@ $brands = isset($_GET['b']) ? json_decode(urldecode($_GET['b'])) : array();
                                 // var_dump($fileO);
                             }
                             foreach($row as $k=> $v){
-                                $row[$k] = trim(stripslashes($v));
+                                $row[$k] = trim(stripslashes((string)$v));
                             }
                             $inventory = @$conn->query("SELECT * FROM inventory where product_id = ".$row['id']);
                             $inv = array();
-                            if($inventory && $inventory instanceof mysqli_result){
+                            if($inventory && msms_is_db_result($inventory)){
                                 while($ir = $inventory->fetch_assoc()){
                                     $inv[] = number_format((float)$ir['price']);
                                 }

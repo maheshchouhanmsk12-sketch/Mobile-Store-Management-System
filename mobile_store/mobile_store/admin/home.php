@@ -11,14 +11,14 @@
                   <?php 
                     $inv = 0;
                     $sales = 0;
-                    if(isset($conn) && $conn instanceof mysqli){
+                    if(isset($conn) && msms_is_db_connected($conn)){
                       $invQry = @$conn->query("SELECT sum(quantity) as total FROM inventory ");
-                      if($invQry && $invQry instanceof mysqli_result){
+                      if($invQry && msms_is_db_result($invQry)){
                         $invRow = $invQry->fetch_assoc();
                         $inv = (float)($invRow['total'] ?? 0);
                       }
                       $salesQry = @$conn->query("SELECT sum(quantity) as total FROM order_list where order_id in (SELECT order_id FROM sales) ");
-                      if($salesQry && $salesQry instanceof mysqli_result){
+                      if($salesQry && msms_is_db_result($salesQry)){
                         $salesRow = $salesQry->fetch_assoc();
                         $sales = (float)($salesRow['total'] ?? 0);
                       }
@@ -42,9 +42,9 @@
                 <span class="info-box-number">
                   <?php 
                     $pending = 0;
-                    if(isset($conn) && $conn instanceof mysqli){
+                    if(isset($conn) && msms_is_db_connected($conn)){
                       $pendingQry = @$conn->query("SELECT count(id) as total FROM `orders` where status = '0' ");
-                      if($pendingQry && $pendingQry instanceof mysqli_result){
+                      if($pendingQry && msms_is_db_result($pendingQry)){
                         $pendingRow = $pendingQry->fetch_assoc();
                         $pending = (float)($pendingRow['total'] ?? 0);
                       }
@@ -71,9 +71,9 @@
                 <span class="info-box-number">
                 <?php 
                     $salesToday = 0;
-                    if(isset($conn) && $conn instanceof mysqli){
+                    if(isset($conn) && msms_is_db_connected($conn)){
                       $salesTodayQry = @$conn->query("SELECT sum(amount) as total FROM `orders` where date(date_created) = '".date('Y-m-d')."' ");
-                      if($salesTodayQry && $salesTodayQry instanceof mysqli_result){
+                      if($salesTodayQry && msms_is_db_result($salesTodayQry)){
                         $salesTodayRow = $salesTodayQry->fetch_assoc();
                         $salesToday = (float)($salesTodayRow['total'] ?? 0);
                       }

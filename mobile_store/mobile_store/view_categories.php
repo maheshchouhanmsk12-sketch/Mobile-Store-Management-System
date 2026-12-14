@@ -1,25 +1,27 @@
 <?php 
 $title = "All Product Categories";
 $sub_title = "";
-if(isset($_GET['c']) && isset($_GET['s'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
+$catId = isset($_GET['c']) ? msms_resolve_md5_id($conn, 'categories', $_GET['c']) : null;
+$subId = isset($_GET['s']) ? msms_resolve_md5_id($conn, 'sub_categories', $_GET['s']) : null;
+if($catId !== null && $subId !== null){
+    $cat_qry = $conn->query("SELECT * FROM categories where id = '{$catId}'");
+    if($cat_qry && $cat_qry->num_rows > 0){
         $title = $cat_qry->fetch_assoc()['category'];
     }
- $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
+    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where id = '{$subId}'");
+    if($sub_cat_qry && $sub_cat_qry->num_rows > 0){
         $sub_title = $sub_cat_qry->fetch_assoc()['sub_category'];
     }
 }
-elseif(isset($_GET['c'])){
-    $cat_qry = $conn->query("SELECT * FROM categories where md5(id) = '{$_GET['c']}'");
-    if($cat_qry->num_rows > 0){
+elseif($catId !== null){
+    $cat_qry = $conn->query("SELECT * FROM categories where id = '{$catId}'");
+    if($cat_qry && $cat_qry->num_rows > 0){
         $title = $cat_qry->fetch_assoc()['category'];
     }
 }
-elseif(isset($_GET['s'])){
-    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where md5(id) = '{$_GET['s']}'");
-    if($sub_cat_qry->num_rows > 0){
+elseif($subId !== null){
+    $sub_cat_qry = $conn->query("SELECT * FROM sub_categories where id = '{$subId}'");
+    if($sub_cat_qry && $sub_cat_qry->num_rows > 0){
         $title = $sub_cat_qry->fetch_assoc()['sub_category'];
     }
 }
